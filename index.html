@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>LiveMotion Avatar — Face &amp; Emotion VTuber Studio</title>
+  </head>
+  <body>
+    <div id="app">
+      <!-- Subtle Blueprint Grid Backdrop + Fullscreen Viewport -->
+      <div id="viewport"></div>
+
+      <!-- Drag & Drop VRM Overlay -->
+      <div id="drop-overlay" class="drop-overlay hidden">
+        <div class="drop-card">
+          <div class="drop-icon">🎭</div>
+          <h2>Lepas File <code>.vrm</code> di Sini</h2>
+          <p>Avatar VTuber 3D Anda akan langsung dimuat dan mengikuti ekspresi wajah webcam</p>
+        </div>
+      </div>
+
+      <!-- Top Floating Status Bar -->
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-dot"></span>
+          <span class="brand-title">LiveMotion Avatar</span>
+          <span class="brand-tag">Face &amp; 5 Emotions</span>
+        </div>
+
+        <div class="status-pills">
+          <span id="pill-mode" class="pill pill-demo">Mode Demo</span>
+          <span id="pill-face" class="pill">Wajah</span>
+          <span id="pill-emotion" class="pill pill-emotion">😐 Neutral</span>
+          <span id="pill-fps" class="pill pill-fps">-- FPS</span>
+        </div>
+      </header>
+
+      <!-- Bottom-Left Floating Webcam PiP + Face Mesh Overlay -->
+      <aside id="webcam-pip" class="webcam-pip collapsed">
+        <div class="pip-header">
+          <span class="pip-title">Webcam Monitor</span>
+          <button id="btn-toggle-pip" class="icon-btn" title="Tampilkan / Sembunyikan Preview">
+            +
+          </button>
+        </div>
+        <div class="pip-stage">
+          <video id="webcam-video" autoplay playsinline muted></video>
+          <canvas id="overlay-canvas"></canvas>
+          <div id="pip-placeholder" class="pip-placeholder">
+            Kamera belum aktif.<br />Klik <strong>Mulai Webcam</strong> di panel kanan.
+          </div>
+        </div>
+      </aside>
+
+      <!-- Right Collapsible Studio Control Panel -->
+      <aside id="control-panel" class="panel">
+        <div class="panel-header">
+          <span>Kontrol Studio</span>
+          <button id="btn-collapse-panel" class="icon-btn" title="Lipat / Buka Panel">✕</button>
+        </div>
+
+        <div class="panel-body">
+          <!-- Primary Camera CTA -->
+          <section class="section">
+            <button id="btn-webcam" class="btn-primary">
+              <span id="btn-webcam-label">Mulai Webcam Tracking</span>
+            </button>
+            <div id="loader-status" class="status-note hidden"></div>
+
+            <div class="field-row" style="margin-top: 10px">
+              <label for="select-camera">Kamera</label>
+              <select id="select-camera">
+                <option value="">Kamera Default</option>
+              </select>
+            </div>
+          </section>
+
+          <!-- 5 Core Facial Emotions Selector (Auto Webcam or Instant Preview) -->
+          <section class="section">
+            <div class="section-title">Ekspresi Wajah (5 Emosi)</div>
+            <div class="emotion-grid">
+              <button class="btn-emo active" data-emo="auto">Auto</button>
+              <button class="btn-emo" data-emo="neutral">😐 Neutral</button>
+              <button class="btn-emo" data-emo="happy">😄 Happy</button>
+              <button class="btn-emo" data-emo="sad">😢 Sad</button>
+              <button class="btn-emo" data-emo="angry">😠 Angry</button>
+              <button class="btn-emo" data-emo="scary">😱 Scary</button>
+            </div>
+            <button id="btn-calibrate" class="btn-secondary" style="width: 100%; margin-top: 8px">
+              🎯 Kalibrasi Wajah Netral
+            </button>
+            <details class="tips-box" open>
+              <summary class="tips-title">💡 Tips Ekspresi Webcam (Mode Auto)</summary>
+              <ul class="tips-list">
+                <li><strong>😐 Neutral</strong><span>Wajah rileks biasa</span></li>
+                <li><strong>😄 Happy</strong><span>Tersenyum lebar</span></li>
+                <li><strong>😢 Sad</strong><span>Mata menyipit / setengah terpejam atau cemberut</span></li>
+                <li><strong>😠 Angry</strong><span>Alis mengkerut tajam ke bawah</span></li>
+                <li><strong>😱 Scary</strong><span>Mulut terbuka lebar + mata melebar / alis naik</span></li>
+              </ul>
+              <p class="tips-note">
+                Jika deteksi kurang pas, rilekskan wajah lalu klik <strong>Kalibrasi Wajah Netral</strong>.
+              </p>
+            </details>
+          </section>
+
+          <!-- Live 5-Emotion Confidence Meters -->
+          <section class="section">
+            <div class="section-title">Deteksi Emosi (Live)</div>
+            <div class="emo-meters">
+              <div class="meter-line">
+                <span>Neutral</span>
+                <div class="bar"><div id="bar-emo-neutral" class="fill fill-neutral"></div></div>
+              </div>
+              <div class="meter-line">
+                <span>Happy</span>
+                <div class="bar"><div id="bar-emo-happy" class="fill fill-happy"></div></div>
+              </div>
+              <div class="meter-line">
+                <span>Sad</span>
+                <div class="bar"><div id="bar-emo-sad" class="fill fill-sad"></div></div>
+              </div>
+              <div class="meter-line">
+                <span>Angry</span>
+                <div class="bar"><div id="bar-emo-angry" class="fill fill-angry"></div></div>
+              </div>
+              <div class="meter-line">
+                <span>Scary</span>
+                <div class="bar"><div id="bar-emo-scary" class="fill fill-scary"></div></div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Avatar Selection & VRM Upload -->
+          <section class="section">
+            <div class="section-title">Karakter VRM 3D</div>
+            <div class="avatar-active">
+              <span>Aktif:</span>
+              <strong id="active-avatar-name">Memuat VRM 3D...</strong>
+            </div>
+
+            <div class="btn-grid-2">
+              <button id="btn-use-sample-vrm" class="btn-secondary active">Areth 3D</button>
+              <button id="btn-upload-vrm" class="btn-secondary">Unggah .VRM</button>
+              <input id="input-vrm" type="file" accept=".vrm" hidden />
+            </div>
+
+            <label id="visor-row" class="toggle-row" style="margin-top: 8px">
+              <span>🕶 Visor Emas (Lepas / Pasang)</span>
+              <input id="chk-visor" type="checkbox" checked />
+            </label>
+
+            <p class="hint">
+              File <code>.vrm</code> buatan <strong>VRoid Studio</strong> yang Anda unggah atau <em>drag &amp; drop</em> akan tersimpan otomatis di browser.
+            </p>
+          </section>
+
+          <!-- Face Tracking & Smoothing Settings -->
+          <section class="section">
+            <div class="section-title">Pelacakan Wajah</div>
+            <label class="toggle-row">
+              <span>Wajah &amp; Ekspresi (MediaPipe)</span>
+              <input id="chk-face" type="checkbox" checked />
+            </label>
+            <label class="toggle-row">
+              <span>Mode Cermin (Mirror)</span>
+              <input id="chk-mirror" type="checkbox" checked />
+            </label>
+            <label class="toggle-row">
+              <span>Tampilkan Titik Wajah di Kamera</span>
+              <input id="chk-skeleton" type="checkbox" checked />
+            </label>
+
+            <div class="slider-block">
+              <div class="slider-label">
+                <span>Smoothing</span>
+                <span id="val-smoothing">0.70</span>
+              </div>
+              <input id="range-smoothing" type="range" min="0" max="1" step="0.01" value="0.7" />
+            </div>
+          </section>
+
+          <!-- Studio Framing & Background -->
+          <section class="section">
+            <div class="section-title">Kamera &amp; Latar Studio</div>
+            <div class="btn-grid-3">
+              <button class="btn-chip" data-cam="closeup">Close-up</button>
+              <button class="btn-chip active" data-cam="upper">Upper Body</button>
+              <button class="btn-chip" data-cam="full">Wide</button>
+            </div>
+            <div class="btn-grid-4" style="margin-top: 8px">
+              <button class="btn-chip active" data-bg="studio">Blueprint</button>
+              <button class="btn-chip" data-bg="violet">Violet</button>
+              <button class="btn-chip" data-bg="chroma">Green OBS</button>
+              <button class="btn-chip" data-bg="light">Light</button>
+            </div>
+          </section>
+        </div>
+      </aside>
+
+      <!-- Re-open Panel FAB -->
+      <button id="btn-open-panel" class="fab hidden" title="Buka Kontrol Studio">⚙ Kontrol</button>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
