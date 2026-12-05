@@ -380,8 +380,9 @@ window.addEventListener('drop', (e) => {
   }
 });
 
-// Main animation loop
+// Main animation loop + Web Worker background fallback (prevents freeze when OBS/Discord is fullscreen!)
 let lastFrameTime = performance.now();
+let lastRafTime = performance.now();
 let fpsFrames = 0;
 let fpsTimer = performance.now();
 
@@ -396,9 +397,7 @@ function updateHud(frame: MocapFrame): void {
   barScary.style.width = `${Math.round(frame.emotionWeights.scary * 100)}%`;
 }
 
-function animate(now: number): void {
-  requestAnimationFrame(animate);
-
+function stepFrame(now: number): void {
   const dt = Math.min(Math.max((now - lastFrameTime) / 1000, 0.001), 0.1);
   lastFrameTime = now;
 
@@ -419,6 +418,36 @@ function animate(now: number): void {
   }
 }
 
+function animate(now: number): void {
+  requestAnimationFrame(animate);
+  lastRafTime = now;
+  stepFrame(now);
+}
+
+// Inline Web Worker ticker keeps webcam tracking & WebGL rendering alive at ~30 FPS
+// even when Chrome pauses requestAnimationFrame because Discord/OBS is fullscreen.
+function startBackgroundKeepAlive(): void {
+  try {
+    const workerCode = `setInterval(() => postMessage(0), 33);`;
+    const blob = new Blob([workerCode], { type: 'application/javascript' });
+    const workerUrl = URL.createObjectURL(blob);
+    const worker = new Worker(workerUrl);
+    URL.revokeObjectURL(workerUrl);
+
+    worker.onmessage = () => {
+      if (!webcamRunning) return;
+      const now = performance.now();
+      // Only take over when requestAnimationFrame has been paused/throttled (> 90ms)
+      if (document.hidden || now - lastRafTime > 90) {
+        stepFrame(now);
+      }
+    };
+  } catch {
+    // Fallback if Worker is unavailable
+  }
+}
+
+startBackgroundKeepAlive();
 void refreshCameraList();
 void initializeDefaultAvatar();
 requestAnimationFrame(animate);
